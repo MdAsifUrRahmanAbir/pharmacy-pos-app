@@ -1,0 +1,418 @@
+rules_version = '2';
+
+// Pharmacy POS — Firestore rules for a build WITHOUT Firebase Authentication.
+//
+// Sign-in is checked by the app against users/{id}.passwordHash, so the
+// rules can't tell who is calling: they can't keep one shop's data away
+// from another, and they can't enforce roles (the app does that). What
+// they DO enforce, for every caller:
+//
+//  * read-only mode — nothing new is written inside a shop onc
+//    tenants/{tid}.subscription.expiresAt has passed;
+//  * the app can only start the one free trial (once per shop and once per
+//    phone number and per email via trial_claims) or mark a manual payment as pending —
+//    paid plans are set by the Pharmacy POS team in the console (or by Cloud
+//    Functions, which bypass rules);
+//  * the plan's employee limit;
+//  * data shape, and no plain-text passwords.
+//
+// Admins (admins/{id} + admin_gate, see below) — the admin website — may
+// write everything.
+//
+// Before going live, turn on Firebase App Check enforcement so only the
+// genuine apps can reach Firestore.
+//
+// Tests: firestore-tests/ (npm test, against the emulator).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isNum(v) { return v is int || v is float; }
+
+    function tenantPath(tid) { return /databases/$(database)/documents/tenants/$(tid); }
+    function tenant(tid) { return get(tenantPath(tid)).data; }
+    function tenantAfter(tid) { return getAfter(tenantPath(tid)).data; }
+
+    function subscriptionActive(tid) {
+      let sub = tenant(tid).subscription;
+      return sub.expiresAt is timestamp && sub.expiresAt > request.time;
+    }
+
+    // The one-time move of the old single-shop data into tenants/legacy.
+    function migrating(tid) { return tenant(tid).get('migrating', false) == true; }
+
+    // Writes inside a shop: plan active (or the legacy copy in progress).
+    function canWrite(tid) { return subscriptionActive(tid) || migrating(tid); }
+
+    function underEmployeeLimit(tid) {
+      let t = tenant(tid);
+      return t.subscription.maxEmployees == null || t.employeeCount < t.subscription.maxEmployees;
+    }
+
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    function noPlainPassword() { return !('password' in request.resource.data); }
+
+    // ------------------------------------------------------------------
+    // Admin website (mobile_pos_admin) — no Firebase Auth either.
+    //
+    // admins/{id} holds the admin's email, passwordSalt and
+    // passwordHash = base64url(sha256(key)), where key = base64(PBKDF2-SHA256(
+    // password, salt)) is known only to a browser that signed in with the
+    // password. Every admin write is a batch that also writes
+    // admin_gate/current = {adminId, key, at: serverTimestamp}; the rules
+    // re-hash that key, so only someone who knows an admin password can
+    // write. Admins may write anything: set paid plans, approve
+    // payments, edit plans and app config, create shops and accounts.
+    // ------------------------------------------------------------------
+
+    function isAdmin() {
+      let gate = getAfter(/databases/$(database)/documents/admin_gate/current);
+      let admin = get(/databases/$(database)/documents/admins/$(gate.data.adminId)).data;
+      return gate != null
+        && gate.data.at == request.time
+        && gate.data.key is string
+        && admin.get('active', true) == true
+        && hashing.sha256(gate.data.key).toBase64() == admin.passwordHash;
+    }
+
+    match /{document=**} {
+      allow write: if isAdmin();
+    }
+
+    match /admins/{id} {
+      // The site finds the admin by email at sign-in (like users/).
+      allow read: if true;
+      // The site's one-time seed (admin_seed.json). Further admins and
+      // changes: by an admin, or by hand in the console.
+      allow create: if id == 'seed'
+        && request.resource.data.email is string
+        && request.resource.data.passwordHash is string
+        && request.resource.data.passwordSalt is string
+        && noPlainPassword();
+    }
+
+    match /admin_gate/{id} {
+      allow read: if false; // the key in it must stay secret
+    }
+
+    // ------------------------------------------------------------------
+    // Platform: plans and app config (seeded once; edited in the console)
+    // ------------------------------------------------------------------
+
+    function validPlan() {
+      let d = request.resource.data;
+      return d.name is string
+        && d.durationDays is int
+        // Price in the subscription currency (app_config/public.subscriptionCurrency);
+        // `priceUSD` = plans saved before the currency became configurable.
+        && (isNum(d.get('price', null)) || isNum(d.get('priceUSD', null)))
+        && !('priceBDT' in d);
+    }
+
+    match /subscription_plans/{planId} {
+      allow read: if true;
+      // The demo seed may add a missing plan, and replace a plan from an
+      // older seed once (seedVersion). After that plans change only in the
+      // console. Prices are USD only.
+      allow create: if validPlan();
+      allow update: if validPlan()
+        && resource.data.get('seedVersion', 0) < 2
+        && request.resource.data.seedVersion == 2;
+      allow delete: if false;
+    }
+
+    match /app_config/{docId} {
+      allow read: if true;
+      allow create: if docId == 'public';
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Old single-shop layout — read once by the legacy migration
+    // ------------------------------------------------------------------
+
+    match /employees/{id} { allow read: if true; allow write: if false; }
+    match /products/{id} { allow read: if true; allow write: if false; }
+    match /customers/{id} { allow read: if true; allow write: if false; }
+    match /sales/{id} { allow read: if true; allow write: if false; }
+    match /expenses/{id} { allow read: if true; allow write: if false; }
+    match /settings/{id} { allow read: if true; allow write: if false; }
+
+    // ------------------------------------------------------------------
+    // Accounts (email + PBKDF2 hash; the login queries by email)
+    // ------------------------------------------------------------------
+
+    function validUser() {
+      let d = request.resource.data;
+      return d.email is string && d.email.size() > 3
+        && d.tenantId is string
+        && d.role in ['owner', 'manager', 'cashier', 'staff']
+        && noPlainPassword();
+    }
+
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if validUser()
+        && request.resource.data.passwordHash is string
+        && request.resource.data.passwordSalt is string
+        // Created together with the shop (owner) or with the staff profile.
+        && (tenantAfter(request.resource.data.tenantId).ownerId == uid
+            || migrating(request.resource.data.tenantId)
+            || existsAfter(/databases/$(database)/documents/tenants/$(request.resource.data.tenantId)/employees/$(uid)));
+      // An account can't be moved to another shop.
+      allow update: if validUser() && request.resource.data.tenantId == resource.data.tenantId;
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Trial claims: one free trial per phone number
+    // ------------------------------------------------------------------
+
+    // One free trial per phone number AND per email address. The doc id is
+    // the shop's phone (E.164, "+8801…") or its email (lowercase). A claim
+    // can only be made for the claiming shop's own phone / email, and
+    // never changed or removed from the app (admins can, via the rule above).
+    match /trial_claims/{key} {
+      allow read: if true;
+      allow create: if request.resource.data.tenantId is string
+        && request.resource.data.keys().hasOnly(['tenantId', 'claimedAt'])
+        && (tenant(request.resource.data.tenantId).phone == key
+            || tenant(request.resource.data.tenantId).get('email', '').lower() == key);
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Shops
+    // ------------------------------------------------------------------
+
+    // The free trial — the only plan the app may give itself.
+    function isTrialStart(tid) {
+      let before = resource.data.subscription;
+      let after = request.resource.data.subscription;
+      let plan = get(/databases/$(database)/documents/subscription_plans/free_trial).data;
+      let claimPath = /databases/$(database)/documents/trial_claims/$(resource.data.phone);
+      let email = resource.data.get('email', '').lower();
+      return changedKeys().hasOnly(['subscription', 'updatedAt'])
+        && before.status in ['none', 'expired']
+        && before.trialStartedAt == null
+        && after.keys().hasOnly(['planId', 'planName', 'status', 'startedAt', 'expiresAt',
+                                 'maxEmployees', 'trialStartedAt', 'source', 'playPurchaseToken'])
+        && after.planId == 'free_trial'
+        && after.status == 'trial'
+        && after.source == 'trial'
+        && after.maxEmployees == plan.get('maxEmployees', 2)
+        && after.startedAt == request.time
+        && after.trialStartedAt == request.time
+        && after.expiresAt is timestamp
+        && after.expiresAt > request.time
+        && after.expiresAt <= request.time + duration.value(plan.get('durationDays', 30) + 1, 'd')
+        && after.get('playPurchaseToken', null) == null
+        && existsAfter(claimPath)
+        && getAfter(claimPath).data.tenantId == tid
+        && (email == '' || claimedBy(email, tid));
+    }
+
+    // trial_claims/{key} exists after this commit and belongs to shop [tid].
+    function claimedBy(key, tid) {
+      let path = /databases/$(database)/documents/trial_claims/$(key);
+      return existsAfter(path) && getAfter(path).data.tenantId == tid;
+    }
+
+    // Manual payment submitted — only the status changes.
+    function isManualPaymentPending() {
+      let before = resource.data.subscription;
+      let after = request.resource.data.subscription;
+      return changedKeys().hasOnly(['subscription', 'updatedAt'])
+        && after.diff(before).affectedKeys().hasOnly(['status'])
+        && after.status == 'pending_payment';
+    }
+
+    function isProfileUpdate() {
+      return changedKeys().hasOnly(['shopName', 'ownerName', 'phone', 'email', 'address',
+                                    'businessType', 'country', 'currency', 'updatedAt']);
+    }
+
+    // employeeCount moves by exactly one; adding needs an active plan with room.
+    function isEmployeeCountUpdate(tid) {
+      let before = resource.data.employeeCount;
+      let after = request.resource.data.employeeCount;
+      return changedKeys().hasOnly(['employeeCount'])
+        && after is int && after >= 0
+        && ((after == before + 1 && subscriptionActive(tid) && underEmployeeLimit(tid))
+            || after == before - 1);
+    }
+
+    match /tenants/{tid} {
+      allow read: if true;
+
+      allow create: if (request.resource.data.ownerId is string
+          && !('migrating' in request.resource.data)
+          && request.resource.data.employeeCount == 0
+          && request.resource.data.subscription.status == 'none'
+          && request.resource.data.subscription.expiresAt == null
+          && request.resource.data.subscription.trialStartedAt == null)
+        // The old single shop, moved here on its owner's first sign-in.
+        || (tid == 'legacy'
+          && request.resource.data.migrating == true
+          && exists(/databases/$(database)/documents/employees/$(request.resource.data.ownerId)));
+
+      allow update: if isProfileUpdate()
+        || (changedKeys().hasOnly(['migrating', 'updatedAt']) && request.resource.data.migrating == false)
+        || isEmployeeCountUpdate(tid)
+        || isTrialStart(tid)
+        || isManualPaymentPending();
+
+      allow delete: if false;
+
+      match /products/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && request.resource.data.name is string && request.resource.data.name.size() > 0
+          && isNum(request.resource.data.price)
+          && isNum(request.resource.data.stock);
+        allow delete: if canWrite(tid);
+      }
+
+      match /customers/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && request.resource.data.name is string && request.resource.data.name.size() > 0;
+        allow delete: if canWrite(tid);
+      }
+
+      match /sales/{id} {
+        allow read: if true;
+        allow create: if canWrite(tid)
+          && request.resource.data.items is list
+          && request.resource.data.items.size() > 0
+          && isNum(request.resource.data.total);
+        allow update: if canWrite(tid) && isNum(request.resource.data.due);
+        allow delete: if canWrite(tid);
+      }
+
+      match /expenses/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && isNum(request.resource.data.amount) && request.resource.data.amount > 0;
+        allow delete: if canWrite(tid);
+      }
+
+      // The shop's own payment methods (Cash, bKash, Nagad…), set by the owner.
+      match /payment_methods/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && request.resource.data.name is string && request.resource.data.name.size() > 0
+          && request.resource.data.type in ['cash', 'card', 'mobile', 'bank', 'other']
+          && request.resource.data.active is bool;
+        allow delete: if canWrite(tid);
+      }
+
+      // Carts put on hold at the counter. Stock is not touched.
+      match /held_sales/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && request.resource.data.lines is list
+          && request.resource.data.lines.size() > 0
+          && isNum(request.resource.data.total)
+          // Payment entered before holding (optional; older holds lack it).
+          && request.resource.data.get('tenders', []) is list
+          && request.resource.data.get('tenders', []).size() <= 10
+          && request.resource.data.get('payLater', false) is bool;
+        allow delete: if canWrite(tid);
+      }
+
+      // Damaged / expired / wasted / lost stock. Written with the product's
+      // stock decrement; never edited (undo = delete + restock).
+      match /stock_losses/{id} {
+        allow read: if true;
+        allow create: if canWrite(tid)
+          && request.resource.data.productId is string && request.resource.data.productId.size() > 0
+          && isNum(request.resource.data.qty) && request.resource.data.qty > 0
+          && isNum(request.resource.data.unitCost)
+          && request.resource.data.reason in ['damaged', 'expired', 'waste', 'lost', 'other'];
+        allow update: if false;
+        allow delete: if canWrite(tid);
+      }
+
+      // People the shop buys from. balance / totals move with increments.
+      match /suppliers/{id} {
+        allow read: if true;
+        allow create, update: if canWrite(tid)
+          && request.resource.data.name is string && request.resource.data.name.size() > 0
+          && isNum(request.resource.data.get('balance', 0));
+        allow delete: if canWrite(tid);
+      }
+
+      // Supplier ledger: purchases / bills, payments and advances. Never
+      // edited (a mistake is deleted, which reverses the balance).
+      match /supplier_transactions/{id} {
+        allow read: if true;
+        allow create: if canWrite(tid)
+          && request.resource.data.supplierId is string && request.resource.data.supplierId.size() > 0
+          && request.resource.data.type in ['purchase', 'payment', 'advance']
+          && isNum(request.resource.data.amount) && request.resource.data.amount > 0
+          && isNum(request.resource.data.paid) && request.resource.data.paid >= 0
+          && request.resource.data.paid <= request.resource.data.amount;
+        allow update: if false;
+        allow delete: if canWrite(tid);
+      }
+
+      match /employees/{uid} {
+        allow read: if true;
+        allow create: if noPlainPassword() && (
+          // The owner's own profile, created with the shop.
+          tenantAfter(tid).ownerId == uid
+          ||
+          // Staff: plan active, room left, counter +1 in the same commit.
+          (subscriptionActive(tid)
+            && underEmployeeLimit(tid)
+            && tenantAfter(tid).employeeCount == tenant(tid).employeeCount + 1)
+          ||
+          // Staff added switched off doesn't count towards the limit.
+          (subscriptionActive(tid) && request.resource.data.active == false)
+          ||
+          migrating(tid)
+        );
+        allow update: if noPlainPassword()
+          && (migrating(tid)
+              || ((tenant(tid).ownerId == uid || subscriptionActive(tid)) && activeToggleKeepsCount(tid)));
+        allow delete: if false;
+      }
+
+      // Turning an employee on / off moves employeeCount by one.
+      function activeToggleKeepsCount(tid) {
+        let was = resource.data.get('active', true);
+        let now = request.resource.data.get('active', true);
+        return was == now
+          || (now == true && underEmployeeLimit(tid)
+              && tenantAfter(tid).employeeCount == tenant(tid).employeeCount + 1)
+          || (now == false && tenantAfter(tid).employeeCount == tenant(tid).employeeCount - 1);
+      }
+
+      // Shop settings: also before the first plan (written at sign-up).
+      match /settings/{docId} {
+        allow read: if true;
+        allow write: if docId == 'shop'
+          && (!exists(tenantPath(tid))
+              || canWrite(tid)
+              || tenant(tid).subscription.status in ['none', 'pending_payment']);
+      }
+
+      // Google Play purchases / renewals / refunds, written by the Cloud
+      // Functions (Admin SDK). The app only reads them.
+      match /subscription_history/{id} {
+        allow read: if true;
+        allow write: if false;
+      }
+
+      // Manual payments — allowed while expired (that's when a shop pays).
+      match /payment_requests/{id} {
+        allow read: if true;
+        allow create: if request.resource.data.status == 'pending'
+          && request.resource.data.trxId is string && request.resource.data.trxId.size() > 0;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "49411779568",
+    "project_id": "fir-demo-c5451",
+    "storage_bucket": "fir-demo-c5451.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:49411779568:android:9fe956e42ffb4edf6ecb35",
+        "android_client_info": {
+          "package_name": "com.amisysx.pharmacypos"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "49411779568-4gidohr6gm5aav0ka0j7kq8ldrgcq81n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmQS2Vl-8NAQYo5Q3aXCObLUqH-r4FNKM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "49411779568-4gidohr6gm5aav0ka0j7kq8ldrgcq81n.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "49411779568-9v5tkj3ce347un27pjp96bd16ar24f64.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.firebasePractice"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
