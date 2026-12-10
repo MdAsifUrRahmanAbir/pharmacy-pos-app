@@ -4,7 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
 import '../../theme/app_text_styles.dart';
 
-/// Rounded white search box with a clear button; an optional [trailing]
+/// White search box with a hairline border with a clear button; an optional [trailing]
 /// widget (e.g. a scan button) sits inside on the right.
 class SearchField extends StatefulWidget {
   final String hint;
@@ -36,10 +36,11 @@ class _SearchFieldState extends State<SearchField> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: AppSizes.inputHeight,
+      height: AppSizes.inputHeight - AppSizes.xs,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [

@@ -7,6 +7,9 @@ import '../../theme/app_text_styles.dart';
 
 class StatStripItem {
   final IconData icon;
+
+  /// Kept for callers; the clinical strip draws every icon in teal so the
+  /// numbers, not the colors, carry the meaning.
   final Color iconColor;
   final String label;
   final String value;
@@ -19,8 +22,9 @@ class StatStripItem {
   });
 }
 
-/// The blue "Temp | Humidity | Energy" card from the design, reused for
-/// sales/orders/profit. Values cross-fade when they change.
+/// White strip of 2–4 key numbers split by hairlines: small upper-case
+/// label with an icon on top, the value below. Values cross-fade when
+/// they change.
 class StatStripCard extends StatelessWidget {
   final List<StatStripItem> items;
 
@@ -29,23 +33,18 @@ class StatStripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSizes.md, vertical: AppSizes.mdl),
+      padding: const EdgeInsets.symmetric(vertical: AppSizes.md),
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppSizes.radiusCard),
+        border: Border.all(color: AppColors.border),
       ),
       child: IntrinsicHeight(
         child: Row(
           children: [
             for (var i = 0; i < items.length; i++) ...[
               if (i > 0)
-                const VerticalDivider(
-                  color: AppColors.onPrimaryDivider,
-                  width: AppSizes.lg,
-                  thickness: AppSizes.borderThin,
-                  indent: AppSizes.xs,
-                  endIndent: AppSizes.xs,
-                ),
+                const VerticalDivider(color: AppColors.border, width: 1, thickness: AppSizes.borderThin),
               Expanded(child: _StatStripCell(item: items[i])),
             ],
           ],
@@ -62,36 +61,39 @@ class _StatStripCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(item.icon, color: item.iconColor, size: AppSizes.iconLg),
-        const SizedBox(width: AppSizes.xs),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSizes.smd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Text(item.label, style: AppTextStyles.onPrimaryLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-              AnimatedSwitcher(
-                duration: AppDurations.medium,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.3), end: Offset.zero).animate(anim),
-                    child: child,
-                  ),
-                ),
-                child: FittedBox(
-                  key: ValueKey(item.value),
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(item.value, style: AppTextStyles.onPrimaryValue, maxLines: 1),
+              Icon(item.icon, color: AppColors.primary, size: AppSizes.iconXs),
+              const SizedBox(width: AppSizes.xs),
+              Expanded(
+                child: Text(
+                  item.label.toUpperCase(),
+                  style: AppTextStyles.overline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: AppSizes.xs),
+          AnimatedSwitcher(
+            duration: AppDurations.medium,
+            transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
+            child: FittedBox(
+              key: ValueKey(item.value),
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(item.value, style: AppTextStyles.titleBold.copyWith(fontSize: AppSizes.fontXl), maxLines: 1),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

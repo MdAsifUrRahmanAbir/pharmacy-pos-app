@@ -14,12 +14,12 @@ class AppSizes {
   static const double xxl = 48.0;
 
   // Radius
-  static const double radiusSm = 8.0;
-  static const double radiusMd = 12.0;
-  static const double radiusChip = 14.0;
-  static const double radiusLg = 16.0;
-  static const double radiusCard = 22.0;
-  static const double radiusXl = 28.0;
+  static const double radiusSm = 6.0;
+  static const double radiusMd = 8.0;
+  static const double radiusChip = 8.0;
+  static const double radiusLg = 10.0;
+  static const double radiusCard = 12.0;
+  static const double radiusXl = 16.0;
   static const double radiusFull = 100.0;
 
   // Icons
@@ -41,22 +41,25 @@ class AppSizes {
   static const double fontDisplay = 36.0;
 
   // Components
-  static const double buttonHeight = 54.0;
+  static const double buttonHeight = 50.0;
   static const double inputHeight = 52.0;
-  static const double chipHeight = 50.0;
-  static const double circleButton = 48.0;
+  static const double chipHeight = 44.0;
+  static const double circleButton = 44.0;
   static const double smallCircleButton = 36.0;
   static const double avatar = 48.0;
   static const double avatarLg = 72.0;
   static const double iconBubble = 52.0;
   static const double iconBubbleSm = 40.0;
-  static const double bottomNavHeight = 74.0;
-  static const double cartBarHeight = 66.0;
+  static const double bottomNavHeight = 64.0;
+  static const double cartBarHeight = 64.0;
   static const double productCardHeight = 204.0;
   static const double overviewCardHeight = 192.0;
   static const double gridCellMinWidth = 170.0;
   static const double chartHeight = 140.0;
   static const double chartBarMaxWidth = 26.0;
+  static const double productRowHeight = 84.0;
+  static const double kpiTileHeight = 108.0;
+  static const double navIndicator = 3.0;
   static const double scannerWindow = 250.0;
   static const double docPreviewHeight = 160.0;
   static const double successBadge = 112.0;

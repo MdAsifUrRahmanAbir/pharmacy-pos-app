@@ -5,7 +5,7 @@ import '../../constants/app_durations.dart';
 import '../../constants/app_sizes.dart';
 import '../utility/tap_scale.dart';
 
-/// Round white icon button (the search / bell buttons in the design).
+/// Square icon button with a hairline border (search, bell, scan…).
 /// [showDot] adds a small red notification dot.
 class CircleIconButton extends StatelessWidget {
   final IconData icon;
@@ -41,12 +41,18 @@ class CircleIconButton extends StatelessWidget {
             Container(
               width: size,
               height: size,
-              decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-              child: Icon(icon, color: iconColor, size: size * 0.5),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                border: Border.all(
+                  color: background == AppColors.surface ? AppColors.border : background,
+                ),
+              ),
+              child: Icon(icon, color: iconColor, size: size * 0.48),
             ),
             Positioned(
-              top: size * 0.18,
-              right: size * 0.2,
+              top: size * 0.14,
+              right: size * 0.14,
               child: AnimatedScale(
                 scale: showDot ? 1 : 0,
                 duration: AppDurations.medium,

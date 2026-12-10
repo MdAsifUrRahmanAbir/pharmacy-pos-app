@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
 
-/// Icon on a soft circular background (the light-blue device icons in
-/// the design).
+/// Icon on a soft tinted rounded-square tile.
 class IconBubble extends StatelessWidget {
   final IconData icon;
   final double size;
@@ -26,15 +25,14 @@ class IconBubble extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: background ?? color.withValues(alpha: 0.1),
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(size * 0.24),
       ),
       child: Icon(icon, color: color, size: size * 0.48),
     );
   }
 }
 
-/// Small outlined circle icon — the faint bluetooth/wifi marks at the
-/// top-right of device cards in the design.
+/// Small outlined square mark icon (e.g. "has barcode").
 class OutlineMarkIcon extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -44,11 +42,11 @@ class OutlineMarkIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: AppSizes.smallCircleButton,
-      height: AppSizes.smallCircleButton,
+      width: AppSizes.smallCircleButton - AppSizes.xs,
+      height: AppSizes.smallCircleButton - AppSizes.xs,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.border, width: AppSizes.borderThick),
+        borderRadius: BorderRadius.circular(AppSizes.radiusSm),
+        border: Border.all(color: AppColors.border),
       ),
       child: Icon(icon, size: AppSizes.iconSm, color: color),
     );

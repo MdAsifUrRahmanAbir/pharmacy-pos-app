@@ -27,7 +27,7 @@ import '../widgets/cart_bar.dart';
 import '../widgets/custom_item_sheet.dart';
 import '../widgets/held_sales_sheet.dart';
 import '../widgets/line_edit_sheet.dart';
-import '../widgets/pos_product_card.dart';
+import '../widgets/pos_product_row.dart';
 import '../widgets/sell_header.dart';
 
 /// POS counter: search / scan / tap medicines into the bill, then check out.
@@ -158,7 +158,8 @@ class _SellMobileViewState extends ConsumerState<SellMobileView> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final columns = (constraints.maxWidth / AppSizes.gridCellMinWidth).floor().clamp(2, 5);
+              // One row per medicine on phones; 2–3 side by side on tablets.
+              final columns = (constraints.maxWidth / 360).floor().clamp(1, 3);
               return CustomScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
@@ -180,7 +181,16 @@ class _SellMobileViewState extends ConsumerState<SellMobileView> {
                     ),
                   ),
                   ...productsAsync.when<List<Widget>>(
-                    loading: () => [const SliverToBoxAdapter(child: SkeletonList(grid: true, count: 6))],
+                    loading: () => [
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSizes.mdl),
+                        sliver: SliverList.separated(
+                          itemCount: 6,
+                          separatorBuilder: (_, _) => const SizedBox(height: AppSizes.sm),
+                          itemBuilder: (_, _) => const SkeletonBox(height: AppSizes.productRowHeight),
+                        ),
+                      ),
+                    ],
                     error: (e, _) => [
                       SliverFillRemaining(
                         hasScrollBody: false,
@@ -230,16 +240,16 @@ class _SellMobileViewState extends ConsumerState<SellMobileView> {
                             sliver: SliverGrid(
                               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: columns,
-                                mainAxisSpacing: AppSizes.smd + AppSizes.xxs,
-                                crossAxisSpacing: AppSizes.smd + AppSizes.xxs,
-                                mainAxisExtent: AppSizes.productCardHeight,
+                                mainAxisSpacing: AppSizes.sm,
+                                crossAxisSpacing: AppSizes.sm,
+                                mainAxisExtent: AppSizes.productRowHeight,
                               ),
                               delegate: SliverChildBuilderDelegate((context, i) {
                                 final p = visible[i];
                                 return FadeSlideIn(
                                   key: ValueKey(p.id),
                                   index: i,
-                                  child: PosProductCard(
+                                  child: PosProductRow(
                                     product: p,
                                     qtyInCart: cart.qtyOf(p.id),
                                     onAdd: (origin) => _addFromTap(p, origin),
@@ -253,7 +263,7 @@ class _SellMobileViewState extends ConsumerState<SellMobileView> {
                     },
                   ),
                   SliverToBoxAdapter(
-                    child: SizedBox(height: widget.showCartBar ? AppSizes.cartBarHeight + AppSizes.xl : AppSizes.lg),
+                    child: SizedBox(height: widget.showCartBar ? AppSizes.cartBarHeight + AppSizes.lg : AppSizes.lg),
                   ),
                 ],
               );
@@ -261,9 +271,9 @@ class _SellMobileViewState extends ConsumerState<SellMobileView> {
           ),
           if (widget.showCartBar)
             Positioned(
-              left: AppSizes.mdl,
-              right: AppSizes.mdl,
-              bottom: AppSizes.md,
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: CartBar(
                 cart: cart,
                 iconKey: _cartIconKey,

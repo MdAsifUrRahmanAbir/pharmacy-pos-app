@@ -5,8 +5,8 @@ import '../../constants/app_durations.dart';
 import '../../constants/app_sizes.dart';
 import '../utility/tap_scale.dart';
 
-/// The rounded chip from the design ("Living room", "Bedroom"…). Shows an
-/// emoji or icon then a label; when [selected] it gets the blue outline.
+/// Filter tab: squared chip with a hairline border; the selected one is
+/// solid teal. Shows an emoji or icon then a label.
 class PillChip extends StatelessWidget {
   final String label;
   final String? emoji;
@@ -32,14 +32,14 @@ class PillChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppDurations.medium,
         curve: Curves.easeOut,
-        height: compact ? AppSizes.circleButton - AppSizes.sm : AppSizes.chipHeight,
+        height: compact ? AppSizes.smallCircleButton : AppSizes.chipHeight,
         padding: EdgeInsets.symmetric(horizontal: compact ? AppSizes.md : AppSizes.mdl),
         decoration: BoxDecoration(
-          color: selected && compact ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(compact ? AppSizes.radiusFull : AppSizes.radiusChip),
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
           border: Border.all(
-            color: selected ? AppColors.primaryBorder : AppColors.surface,
-            width: AppSizes.borderThick,
+            color: selected ? AppColors.primary : AppColors.border,
+            width: AppSizes.borderThin,
           ),
         ),
         child: Row(
@@ -52,16 +52,16 @@ class PillChip extends StatelessWidget {
               Icon(
                 icon,
                 size: AppSizes.iconSm,
-                color: selected && compact ? AppColors.textOnPrimary : AppColors.primary,
+                color: selected ? AppColors.textOnPrimary : AppColors.primary,
               ),
               const SizedBox(width: AppSizes.sm),
             ],
             AnimatedDefaultTextStyle(
               duration: AppDurations.medium,
               style: TextStyle(
-                fontSize: compact ? AppSizes.fontMd : AppSizes.fontLg,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected && compact ? AppColors.textOnPrimary : AppColors.textPrimary,
+                fontSize: compact ? AppSizes.fontSm + 1 : AppSizes.fontMd,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? AppColors.textOnPrimary : AppColors.textPrimary,
                 fontFamily: DefaultTextStyle.of(context).style.fontFamily,
               ),
               child: Text(label),
@@ -99,7 +99,7 @@ class PillChipBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: compact ? AppSizes.circleButton - AppSizes.sm : AppSizes.chipHeight,
+      height: compact ? AppSizes.smallCircleButton : AppSizes.chipHeight,
       child: ListView.separated(
         padding: padding,
         scrollDirection: Axis.horizontal,

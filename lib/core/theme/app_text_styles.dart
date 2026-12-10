@@ -3,23 +3,30 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
 
-/// Shared text styles. Font family is inherited from the theme (Outfit).
+/// Shared text styles. Font family is inherited from the theme (IBM Plex Sans).
 class AppTextStyles {
   AppTextStyles._();
 
   static const TextStyle headline = TextStyle(
-    fontSize: AppSizes.fontHeadline,
+    fontSize: AppSizes.fontXxl + 2,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
-    height: 1.18,
-    letterSpacing: -0.3,
+    height: 1.2,
+    letterSpacing: -0.2,
   );
 
   static const TextStyle pageTitle = TextStyle(
-    fontSize: AppSizes.fontXxl,
+    fontSize: AppSizes.fontXl + 1,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
-    letterSpacing: -0.2,
+  );
+
+  /// Small upper-case section label ("TODAY", "QUICK ACTIONS").
+  static const TextStyle overline = TextStyle(
+    fontSize: AppSizes.fontXs,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textSecondary,
+    letterSpacing: 0.8,
   );
 
   static const TextStyle title = TextStyle(
@@ -57,8 +64,8 @@ class AppTextStyles {
 
   static const TextStyle amount = TextStyle(
     fontSize: AppSizes.fontLg,
-    fontWeight: FontWeight.w700,
-    color: AppColors.primary,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
   );
 
   static const TextStyle amountLarge = TextStyle(

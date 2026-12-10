@@ -5,8 +5,8 @@ import '../../constants/app_durations.dart';
 import '../../constants/app_sizes.dart';
 import '../utility/tap_scale.dart';
 
-/// White rounded card — the base surface of the design. When [selected]
-/// it gets the blue outline used for the active room chip in the design.
+/// Flat white card with a hairline border — the base surface of the
+/// clinical design. When [selected] the border turns teal.
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -40,8 +40,8 @@ class AppCard extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: selected ? AppColors.primaryBorder : color,
-          width: AppSizes.borderThick,
+          color: selected ? AppColors.primaryBorder : AppColors.border,
+          width: selected ? AppSizes.borderThick : AppSizes.borderThin,
         ),
       ),
       child: child,

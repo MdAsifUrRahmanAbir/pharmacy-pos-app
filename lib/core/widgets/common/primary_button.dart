@@ -5,7 +5,7 @@ import '../../constants/app_durations.dart';
 import '../../constants/app_sizes.dart';
 import '../utility/tap_scale.dart';
 
-/// Full-width blue call-to-action (Save, Complete sale…). Morphs into a
+/// Full-width teal call-to-action (Save, Complete sale…). Morphs into a
 /// spinner while [loading].
 class PrimaryButton extends StatelessWidget {
   final String label;
@@ -35,7 +35,7 @@ class PrimaryButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: disabled && !loading ? color.withValues(alpha: 0.45) : color,
-          borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
         ),
         child: AnimatedSwitcher(
           duration: AppDurations.fast,
@@ -58,7 +58,7 @@ class PrimaryButton extends StatelessWidget {
                       label,
                       style: const TextStyle(
                         color: AppColors.textOnPrimary,
-                        fontSize: AppSizes.fontLg,
+                        fontSize: AppSizes.fontMd + 1,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -94,8 +94,8 @@ class SecondaryButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-          border: Border.all(color: AppColors.border, width: AppSizes.borderThick),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+          border: Border.all(color: AppColors.border, width: AppSizes.borderThin),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

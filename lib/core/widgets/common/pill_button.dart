@@ -4,8 +4,8 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_sizes.dart';
 import '../utility/tap_scale.dart';
 
-/// White pill button with leading icon ("+ Add device" in the design).
-/// [filled] switches to the blue variant.
+/// Compact action button with leading icon ("+ Add"). Teal outline by
+/// default; [filled] switches to the solid teal variant.
 class PillButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -16,24 +16,25 @@ class PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = filled ? AppColors.textOnPrimary : AppColors.textPrimary;
+    final fg = filled ? AppColors.textOnPrimary : AppColors.primary;
     return TapScale(
       onTap: onTap,
       child: Container(
-        height: AppSizes.circleButton + AppSizes.xs,
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.mdl),
+        height: AppSizes.smallCircleButton + AppSizes.xs,
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.smd),
         decoration: BoxDecoration(
           color: filled ? AppColors.primary : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+          border: Border.all(color: AppColors.primary, width: AppSizes.borderThin),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, color: fg, size: AppSizes.iconMd),
+              Icon(icon, color: fg, size: AppSizes.iconSm),
               const SizedBox(width: AppSizes.xs),
             ],
-            Text(label, style: TextStyle(fontSize: AppSizes.fontLg, color: fg, fontWeight: FontWeight.w500)),
+            Text(label, style: TextStyle(fontSize: AppSizes.fontMd, color: fg, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

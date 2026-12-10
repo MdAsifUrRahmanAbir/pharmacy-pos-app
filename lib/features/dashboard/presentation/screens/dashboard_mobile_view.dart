@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,9 +10,6 @@ import '../../../../core/constants/app_sizes.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/widgets/common/pill_button.dart';
-import '../../../../core/widgets/common/section_header.dart';
-import '../../../../core/widgets/common/stat_strip_card.dart';
 import '../../../../core/widgets/utility/custom_bottom_sheet.dart';
 import '../../../../core/widgets/utility/error_state.dart';
 import '../../../../core/widgets/utility/fade_slide_in.dart';
@@ -29,13 +27,14 @@ import '../states/dashboard_data.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/expiry_alert_card.dart';
 import '../widgets/low_stock_sheet.dart';
-import '../widgets/overview_card.dart';
-import '../widgets/quick_action_chips.dart';
+import '../widgets/attention_card.dart';
+import '../widgets/kpi_tile.dart';
+import '../widgets/quick_action_grid.dart';
 import '../widgets/setup_banner.dart';
 import '../widgets/subscription_banner.dart';
 
-/// Home: greeting, today's numbers, shortcuts, store overview, weekly
-/// chart and recent sales — laid out like the reference design.
+/// Home: teal header with today's sales, key-number tiles, shortcut grid,
+/// what needs attention (stock, dues, expiry), weekly chart, recent sales.
 class DashboardMobileView extends ConsumerWidget {
   const DashboardMobileView({super.key});
 
@@ -60,30 +59,26 @@ class DashboardMobileView extends ConsumerWidget {
     final dataAsync = ref.watch(dashboardProvider);
     final subscription = ref.watch(authSessionControllerProvider.select((s) => s.subscription));
     final data = dataAsync.value;
-    final name = shop.ownerName.isNotEmpty ? shop.ownerName : shop.shopName;
+    final name = shop.shopName.isNotEmpty ? shop.shopName : shop.ownerName;
     final products = ref.watch(productsStreamProvider).value;
     final hasExpiryAlerts = products?.any((p) => p.hasExpiredStock || p.isExpiringSoon) ?? false;
+    final canManage = AccessGuard.canManage;
     const pad = EdgeInsets.symmetric(horizontal: AppSizes.mdl);
 
-    return SafeArea(
-      bottom: false,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status-bar icons over the teal header.
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: AppColors.transparent),
       child: ListView(
-        padding: const EdgeInsets.only(top: AppSizes.md, bottom: AppSizes.xl),
+        padding: const EdgeInsets.only(bottom: AppSizes.xl),
         children: [
-          Padding(
-            padding: pad,
-            child: DashboardHeader(
-              name: name,
-              logo: shop.logoBytes,
-              hasAlerts: (data?.lowStock.isNotEmpty ?? false) || hasExpiryAlerts,
-              onSearch: () => _tab(ref, ShellTab.sell),
-              onAlerts: () => _showAlerts(context, ref, data),
-            ),
-          ),
-          const SizedBox(height: AppSizes.lg),
-          const Padding(
-            padding: pad,
-            child: FadeSlideIn(child: Text(AppStrings.headline, style: AppTextStyles.headline)),
+          DashboardHeader(
+            name: name,
+            logo: shop.logoBytes,
+            hasAlerts: (data?.lowStock.isNotEmpty ?? false) || hasExpiryAlerts,
+            onSearch: () => _tab(ref, ShellTab.sell),
+            onAlerts: () => _showAlerts(context, ref, data),
+            todaySales: data?.today.totalSales,
+            summary: data == null ? '' : '${data.today.orders} ${AppStrings.orders.toLowerCase()} · ${AppStrings.profit} ${CurrencyFormatter.format(data.today.netProfit)}',
           ),
           if (SubscriptionBanner.shouldShow(subscription)) ...[
             const SizedBox(height: AppSizes.md),
@@ -101,81 +96,83 @@ class DashboardMobileView extends ConsumerWidget {
             const SizedBox(height: AppSizes.md),
             Padding(padding: pad, child: SetupBanner(onTap: () => context.push(RouteNames.shopSettings))),
           ],
-          const SizedBox(height: AppSizes.lg),
-          Padding(
-            padding: pad,
-            child: FadeSlideIn(
-              index: 1,
-              child: StatStripCard(
-                items: [
-                  StatStripItem(
-                    icon: Icons.payments_rounded,
-                    iconColor: AppColors.accentWarm,
-                    label: AppStrings.todaySales,
-                    value: data == null ? '—' : CurrencyFormatter.compact(data.today.totalSales),
-                  ),
-                  StatStripItem(
-                    icon: Icons.receipt_long_rounded,
-                    iconColor: AppColors.accentSky,
-                    label: AppStrings.orders,
-                    value: data == null ? '—' : '${data.today.orders}',
-                  ),
-                  StatStripItem(
-                    icon: Icons.bolt_rounded,
-                    iconColor: AppColors.accentWarm,
-                    label: AppStrings.profit,
-                    value: data == null ? '—' : CurrencyFormatter.compact(data.today.netProfit),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSizes.lg),
-          FadeSlideIn(
-            index: 2,
-            child: QuickActionChips(
-              actions: [
-                QuickAction(emoji: '🧾', label: AppStrings.newSale, onTap: () => _tab(ref, ShellTab.sell)),
-                QuickAction(
-                  emoji: '💊',
-                  label: AppStrings.addProduct,
-                  onTap: () { if (AccessGuard.canManage(context, ref)) context.push(RouteNames.productForm); },
-                ),
-                QuickAction(emoji: '👥', label: AppStrings.customers, onTap: () => context.push(RouteNames.customers)),
-                QuickAction(emoji: '💸', label: AppStrings.expense, onTap: () => context.push(RouteNames.expenses)),
-                QuickAction(emoji: '🚚', label: AppStrings.suppliers, onTap: () => context.push(RouteNames.suppliers)),
-                QuickAction(emoji: '📊', label: AppStrings.reports, onTap: () => context.push(RouteNames.reports)),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSizes.lg),
-          Padding(
-            padding: pad,
-            child: SectionHeader(
-              title: AppStrings.storeOverview,
-              count: data?.productCount ?? 0,
-              trailing: PillButton(
-                label: AppStrings.add,
-                icon: Icons.add_rounded,
-                onTap: () { if (AccessGuard.canManage(context, ref)) context.push(RouteNames.productForm); },
-              ),
-            ),
-          ),
           const SizedBox(height: AppSizes.mdl),
           Padding(
             padding: pad,
             child: dataAsync.when(
-              loading: () => const SkeletonBox(height: AppSizes.overviewCardHeight * 2 + AppSizes.md),
+              loading: () => const SkeletonBox(height: AppSizes.kpiTileHeight * 2 + AppSizes.sm),
               error: (e, _) => ErrorState(error: e, onRetry: () => ref.invalidate(dashboardProvider)),
-              data: (d) => _OverviewGrid(data: d, onTab: (t) => _tab(ref, t)),
+              data: (d) => FadeSlideIn(index: 1, child: _KpiGrid(data: d, onTab: (t) => _tab(ref, t))),
             ),
           ),
-          if (products != null && products.isNotEmpty) ...[
-            const SizedBox(height: AppSizes.md),
+          const SizedBox(height: AppSizes.lg),
+          Padding(padding: pad, child: Text(AppStrings.quickActions.toUpperCase(), style: AppTextStyles.overline)),
+          const SizedBox(height: AppSizes.sm),
+          Padding(
+            padding: pad,
+            child: FadeSlideIn(
+              index: 2,
+              child: QuickActionGrid(
+                actions: [
+                  QuickAction(icon: Icons.point_of_sale_rounded, label: AppStrings.newSale, onTap: () => _tab(ref, ShellTab.sell)),
+                  QuickAction(
+                    icon: Icons.medication_rounded,
+                    label: AppStrings.addProduct,
+                    onTap: () { if (canManage(context, ref)) context.push(RouteNames.productForm); },
+                  ),
+                  QuickAction(icon: Icons.people_alt_outlined, label: AppStrings.customers, onTap: () => context.push(RouteNames.customers)),
+                  QuickAction(icon: Icons.account_balance_wallet_outlined, label: AppStrings.expense, onTap: () => context.push(RouteNames.expenses)),
+                  QuickAction(icon: Icons.local_shipping_outlined, label: AppStrings.suppliers, onTap: () => context.push(RouteNames.suppliers)),
+                  QuickAction(icon: Icons.bar_chart_rounded, label: AppStrings.reports, onTap: () => context.push(RouteNames.reports)),
+                ],
+              ),
+            ),
+          ),
+          if (data != null) ...[
+            const SizedBox(height: AppSizes.lg),
+            Padding(padding: pad, child: Text(AppStrings.needsAttention.toUpperCase(), style: AppTextStyles.overline)),
+            const SizedBox(height: AppSizes.sm),
             Padding(
               padding: pad,
               child: FadeSlideIn(
-                index: 6,
+                index: 3,
+                child: AttentionCard(
+                  items: [
+                    AttentionItem(
+                      icon: Icons.inventory_2_outlined,
+                      title: AppStrings.lowStockAlerts,
+                      subtitle: data.lowStock.isEmpty
+                          ? AppStrings.stockHealthy
+                          : '${data.lowStock.length} ${AppStrings.lowStockItems}',
+                      alert: data.lowStock.isNotEmpty,
+                      onTap: () {
+                        if (data.lowStock.isEmpty) {
+                          _tab(ref, ShellTab.products);
+                        } else {
+                          _showAlerts(context, ref, data);
+                        }
+                      },
+                    ),
+                    AttentionItem(
+                      icon: Icons.request_quote_outlined,
+                      title: AppStrings.customerDues,
+                      subtitle: data.customersDue > 0
+                          ? '${AppStrings.due} ${CurrencyFormatter.format(data.customersDue)} · ${data.customerCount} ${AppStrings.people}'
+                          : AppStrings.noDues,
+                      alert: data.customersDue > 0,
+                      onTap: () => context.push(RouteNames.customers),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (products != null && products.isNotEmpty) ...[
+            const SizedBox(height: AppSizes.sm),
+            Padding(
+              padding: pad,
+              child: FadeSlideIn(
+                index: 4,
                 child: ExpiryAlertCard(
                   products: products,
                   onTap: () {
@@ -187,11 +184,11 @@ class DashboardMobileView extends ConsumerWidget {
             ),
           ],
           if (data != null) ...[
-            const SizedBox(height: AppSizes.md),
+            const SizedBox(height: AppSizes.lg),
             Padding(
               padding: pad,
               child: FadeSlideIn(
-                index: 7,
+                index: 5,
                 child: SalesChartCard(
                   title: AppStrings.last7Days,
                   daily: data.week,
@@ -205,15 +202,16 @@ class DashboardMobileView extends ConsumerWidget {
             const SizedBox(height: AppSizes.lg),
             Padding(
               padding: pad,
-              child: SectionHeader(
-                title: AppStrings.recentSales,
-                trailing: TextButton(
-                  onPressed: () => _tab(ref, ShellTab.invoices),
-                  child: const Text(AppStrings.seeAll),
-                ),
+              child: Row(
+                children: [
+                  Expanded(child: Text(AppStrings.recentSales.toUpperCase(), style: AppTextStyles.overline)),
+                  TextButton(
+                    onPressed: () => _tab(ref, ShellTab.invoices),
+                    child: const Text(AppStrings.seeAll),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppSizes.sm),
             if (data.recentSales.isEmpty)
               const Padding(
                 padding: pad,
@@ -223,7 +221,7 @@ class DashboardMobileView extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSizes.mdl, 0, AppSizes.mdl, AppSizes.sm),
                 child: FadeSlideIn(
-                  index: 8 + i,
+                  index: 6 + i,
                   child: InvoiceTile(
                     sale: data.recentSales[i],
                     showDate: true,
@@ -238,48 +236,45 @@ class DashboardMobileView extends ConsumerWidget {
   }
 }
 
-class _OverviewGrid extends StatelessWidget {
+/// Today's key numbers as a 2×2 grid (4 across on wide screens).
+class _KpiGrid extends StatelessWidget {
   final DashboardData data;
   final ValueChanged<ShellTab> onTab;
 
-  const _OverviewGrid({required this.data, required this.onTab});
+  const _KpiGrid({required this.data, required this.onTab});
 
   @override
   Widget build(BuildContext context) {
     final lowCount = data.lowStock.length;
-    final cards = [
-      OverviewCard(
-        icon: Icons.medication_outlined,
-        markIcon: Icons.qr_code_2_rounded,
-        title: AppStrings.products,
-        subtitle: lowCount == 0 ? AppStrings.stockHealthy : '$lowCount ${AppStrings.lowStockItems}',
-        alert: lowCount > 0,
-        footer: '${data.productCount} ${AppStrings.items}',
-        onTap: () => onTab(ShellTab.products),
-      ),
-      OverviewCard(
-        icon: Icons.people_outline_rounded,
-        markIcon: Icons.call_outlined,
-        title: AppStrings.customers,
-        subtitle: '${AppStrings.due} ${CurrencyFormatter.format(data.customersDue)}',
-        alert: data.customersDue > 0,
-        footer: '${data.customerCount} ${AppStrings.people}',
-        onTap: () => context.push(RouteNames.customers),
-      ),
-      OverviewCard(
+    final tiles = [
+      KpiTile(
         icon: Icons.receipt_long_outlined,
-        markIcon: Icons.print_outlined,
-        title: AppStrings.invoices,
-        subtitle: '${AppStrings.today} ${CurrencyFormatter.format(data.today.totalSales)}',
-        footer: '${data.today.orders} ${AppStrings.today.toLowerCase()}',
+        label: AppStrings.orders,
+        value: '${data.today.orders}',
+        caption: AppStrings.today,
         onTap: () => onTab(ShellTab.invoices),
       ),
-      OverviewCard(
+      KpiTile(
+        icon: Icons.trending_up_rounded,
+        label: AppStrings.profit,
+        value: CurrencyFormatter.compact(data.today.netProfit),
+        caption: AppStrings.today,
+        tone: data.today.netProfit < 0 ? AppColors.error : AppColors.success,
+      ),
+      KpiTile(
+        icon: Icons.medication_outlined,
+        label: AppStrings.products,
+        value: '${data.productCount}',
+        caption: lowCount == 0 ? AppStrings.inStock : '$lowCount ${AppStrings.lowStock.toLowerCase()}',
+        alert: lowCount > 0,
+        onTap: () => onTab(ShellTab.products),
+      ),
+      KpiTile(
         icon: Icons.account_balance_wallet_outlined,
-        markIcon: Icons.trending_down_rounded,
-        title: AppStrings.expenses,
-        subtitle: '${AppStrings.today} ${CurrencyFormatter.format(data.today.expenses)}',
-        footer: AppStrings.track,
+        label: AppStrings.expenses,
+        value: CurrencyFormatter.compact(data.today.expenses),
+        caption: AppStrings.today,
+        tone: AppColors.warning,
         onTap: () => context.push(RouteNames.expenses),
       ),
     ];
@@ -287,18 +282,15 @@ class _OverviewGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final columns = c.maxWidth > 560 ? 4 : 2;
-        return GridView.builder(
+        return GridView.count(
+          crossAxisCount: columns,
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: AppSizes.md,
-            crossAxisSpacing: AppSizes.md,
-            mainAxisExtent: AppSizes.overviewCardHeight,
-          ),
-          itemCount: cards.length,
-          itemBuilder: (context, i) => FadeSlideIn(index: 3 + i, child: cards[i]),
+          mainAxisSpacing: AppSizes.sm,
+          crossAxisSpacing: AppSizes.sm,
+          childAspectRatio: (c.maxWidth - AppSizes.sm * (columns - 1)) / columns / AppSizes.kpiTileHeight,
+          children: tiles,
         );
       },
     );

@@ -3,6 +3,14 @@
 class AppStrings {
   AppStrings._();
 
+  // ---- Clinical dashboard ----
+  static const String todaysSales = "Today's sales";
+  static const String quickActions = 'Quick actions';
+  static const String needsAttention = 'Needs attention';
+  static const String customerDues = 'Customer dues';
+  static const String noDues = 'No dues to collect';
+  static const String inStock = 'in stock';
+
   // ---- Brand ----
   static const String tagline = "Smart POS for pharmacies & drug stores";
   static const String poweredBy = 'Powered by Pharmacy POS';

@@ -23,10 +23,10 @@ import '../../../sell/presentation/controllers/sell_filter_controller.dart';
 import '../../../stock_losses/presentation/controllers/stock_losses_controller.dart';
 import '../../../suppliers/data/repositories/suppliers_repository.dart';
 import '../../data/repositories/products_repository.dart';
-import '../widgets/product_grid_card.dart';
+import '../widgets/product_list_row.dart';
 import '../widgets/stock_adjust_sheet.dart';
 
-/// Products tab: searchable, filterable catalog grid.
+/// Products tab: searchable, filterable stock list.
 class ProductsMobileView extends ConsumerWidget {
   const ProductsMobileView({super.key});
 
@@ -110,7 +110,7 @@ class ProductsMobileView extends ConsumerWidget {
           ),
           Expanded(
             child: productsAsync.when(
-              loading: () => const SkeletonList(grid: true),
+              loading: () => const SkeletonList(itemHeight: AppSizes.productRowHeight),
               error: (e, _) => ErrorState(error: e, onRetry: () => ref.invalidate(productsStreamProvider)),
               data: (products) {
                 if (products.isEmpty) {
@@ -126,7 +126,8 @@ class ProductsMobileView extends ConsumerWidget {
                 final visible = filter.apply(products);
                 return LayoutBuilder(
                   builder: (context, constraints) {
-                    final columns = (constraints.maxWidth / AppSizes.gridCellMinWidth).floor().clamp(2, 4);
+                    // One row per medicine on phones; 2–3 side by side on tablets.
+                    final columns = (constraints.maxWidth / 360).floor().clamp(1, 3);
                     return CustomScrollView(
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       slivers: [
@@ -156,9 +157,9 @@ class ProductsMobileView extends ConsumerWidget {
                             sliver: SliverGrid(
                               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: columns,
-                                mainAxisSpacing: AppSizes.smd + AppSizes.xxs,
-                                crossAxisSpacing: AppSizes.smd + AppSizes.xxs,
-                                mainAxisExtent: AppSizes.productCardHeight,
+                                mainAxisSpacing: AppSizes.sm,
+                                crossAxisSpacing: AppSizes.sm,
+                                mainAxisExtent: AppSizes.productRowHeight,
                               ),
                               delegate: SliverChildBuilderDelegate(
                                 (context, i) {
@@ -166,7 +167,7 @@ class ProductsMobileView extends ConsumerWidget {
                                   return FadeSlideIn(
                                     key: ValueKey(p.id),
                                     index: i,
-                                    child: ProductGridCard(
+                                    child: ProductListRow(
                                       product: p,
                                       onTap: () { if (AccessGuard.canManage(context, ref)) context.push(RouteNames.productForm, extra: p); },
                                       onLongPress: () => _adjustStock(context, ref, p),

@@ -9,8 +9,8 @@ import '../../../../core/widgets/utility/animated_amount.dart';
 import '../../../../core/widgets/utility/tap_scale.dart';
 import '../states/cart_state.dart';
 
-/// Floating cart bar above the bottom nav. Turns blue once items are in
-/// the cart; the bag icon bounces on every add ([CartState.addTick]) and
+/// Bill bar docked to the bottom of the Sell tab, full width with a
+/// hairline top border. Turns teal once items are in the cart; the bag icon bounces on every add ([CartState.addTick]) and
 /// is the landing target ([iconKey]) for the fly-to-cart animation.
 class CartBar extends StatelessWidget {
   final CartState cart;
@@ -30,11 +30,10 @@ class CartBar extends StatelessWidget {
         duration: AppDurations.medium,
         curve: Curves.easeOut,
         height: AppSizes.cartBarHeight,
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSizes.mdl),
         decoration: BoxDecoration(
           color: empty ? AppColors.surface : AppColors.primary,
-          borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-          boxShadow: const [BoxShadow(color: AppColors.shadow, blurRadius: 18, offset: Offset(0, 6))],
+          border: const Border(top: BorderSide(color: AppColors.border)),
         ),
         child: Row(
           children: [
@@ -53,9 +52,9 @@ class CartBar extends StatelessWidget {
                     height: AppSizes.circleButton,
                     decoration: BoxDecoration(
                       color: empty ? AppColors.primarySoft : AppColors.surface,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
                     ),
-                    child: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
+                    child: const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
                   ),
                   if (!empty)
                     Positioned(
@@ -121,7 +120,7 @@ class CartBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSizes.md),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,

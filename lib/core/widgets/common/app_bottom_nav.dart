@@ -13,8 +13,8 @@ class AppNavItem {
   const AppNavItem({required this.icon, required this.selectedIcon, required this.label});
 }
 
-/// White bottom bar from the design: outlined grey icons, the active one
-/// filled blue with a blue label. The active icon gently lifts.
+/// White bottom bar with a hairline top border. The active tab gets a
+/// teal bar along the top edge, a filled icon and a teal label.
 class AppBottomNav extends StatelessWidget {
   final List<AppNavItem> items;
   final int selectedIndex;
@@ -66,34 +66,43 @@ class _NavCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? AppColors.primary : AppColors.textSecondary;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        AnimatedSlide(
-          offset: selected ? const Offset(0, -0.08) : Offset.zero,
-          duration: AppDurations.medium,
-          curve: Curves.easeOutBack,
-          child: AnimatedSwitcher(
-            duration: AppDurations.fast,
-            transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-            child: Icon(
-              selected ? item.selectedIcon : item.icon,
-              key: ValueKey(selected),
-              color: color,
-              size: AppSizes.iconLg,
+        Align(
+          alignment: Alignment.topCenter,
+          child: AnimatedContainer(
+            duration: AppDurations.medium,
+            curve: Curves.easeOut,
+            width: selected ? AppSizes.xl : 0,
+            height: AppSizes.navIndicator,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(AppSizes.navIndicator)),
             ),
           ),
         ),
-        const SizedBox(height: AppSizes.xs),
+        const Spacer(),
+        AnimatedSwitcher(
+            duration: AppDurations.fast,
+            transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+          child: Icon(
+            selected ? item.selectedIcon : item.icon,
+            key: ValueKey(selected),
+            color: color,
+            size: AppSizes.iconMd + 2,
+          ),
+        ),
+        const SizedBox(height: AppSizes.xxs),
         AnimatedDefaultTextStyle(
           duration: AppDurations.fast,
           style: TextStyle(
             color: color,
-            fontSize: AppSizes.fontMd,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            fontSize: AppSizes.fontXs + 1,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             fontFamily: DefaultTextStyle.of(context).style.fontFamily,
           ),
           child: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
+        const Spacer(),
       ],
     );
   }
